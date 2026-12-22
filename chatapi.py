@@ -12,42 +12,26 @@ caller; see main.py for the environment variables used to set them.
 """
 import json
 import urllib.request
+from tools import TOOLS_JSON
 from dataclasses import dataclass, field
 
 
 class ServerUnreachable(Exception):
     """The API server could not be contacted (connection failure/timeout)."""
 
-# Tool definitions sent to the model.
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "shell",
-            "description": "Run a shell command and return its output.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "command": {"type": "string"}
-                },
-                "required": ["command"]
-            }
-        }
-    }
-]
-
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
 
 @dataclass
 class ToolCall:
-    """A fully reassembled tool call with its arguments already parsed."""
+    """Built from json sent by server"""
     id: str
     name: str
     arguments: dict = field(default_factory=dict)
     error: str | None = None    # set when the argument stream was malformed
 
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
 
 def stream_chat(messages, base, model, key=""):
     """
@@ -70,7 +54,7 @@ def stream_chat(messages, base, model, key=""):
     body = json.dumps({
         "model": model,
         "messages": messages,
-        "tools": TOOLS,
+        "tools": TOOLS_JSON,
         "stream": True,          # ask the server for SSE token streaming
     }).encode()
 
@@ -89,47 +73,52 @@ def stream_chat(messages, base, model, key=""):
         conn = urllib.request.urlopen(req, timeout=600)
     except OSError as e:
         raise ServerUnreachable(e) from e
-    with conn as r:
-        for raw in r:                          # iterate SSE lines as they arrive
-            line = raw.decode("utf-8").strip()
-            if not line or not line.startswith("data:"):
-                continue                       # skip blank lines and SSE comments
-            payload = line[len("data:"):].strip()
-            if payload == "[DONE]":
-                break                          # end of the event stream
-            try:
-                chunk = json.loads(payload)
-            except json.JSONDecodeError:
-                continue                       # ignore malformed keep-alive frames
-            choices = chunk.get("choices") or [{}]   # some servers send empty choices
-            delta = choices[0].get("delta") or {}
+    try:
+        with conn as r:
+            for raw in r:                      # iterate SSE lines as they arrive
+                line = raw.decode("utf-8").strip()
+                if not line or not line.startswith("data:"):
+                    continue                   # skip blank lines and SSE comments
+                payload = line[len("data:"):].strip()
+                if payload == "[DONE]":
+                    break                      # end of the event stream
+                try:
+                    chunk = json.loads(payload)
+                except json.JSONDecodeError:
+                    continue                   # ignore malformed keep-alive frames
+                choices = chunk.get("choices") or [{}]   # some servers send empty choices
+                delta = choices[0].get("delta") or {}
 
-            # --- thinking / reasoning tokens -------------------------------
-            # Different servers name this field differently; try them all.
-            reasoning = (delta.get("reasoning_content")
-                         or delta.get("reasoning")
-                         or delta.get("thinking"))
-            if reasoning:
-                reasoning_parts.append(reasoning)
-                yield ("reasoning", reasoning)
+                # --- thinking / reasoning tokens -------------------------------
+                # Different servers name this field differently; try them all.
+                reasoning = (delta.get("reasoning_content")
+                             or delta.get("reasoning")
+                             or delta.get("thinking"))
+                if reasoning:
+                    reasoning_parts.append(reasoning)
+                    yield ("reasoning", reasoning)
 
-            # --- visible answer tokens --------------------------------------
-            content = delta.get("content")
-            if content:
-                content_parts.append(content)
-                yield ("content", content)
+                # --- visible answer tokens --------------------------------------
+                content = delta.get("content")
+                if content:
+                    content_parts.append(content)
+                    yield ("content", content)
 
-            # --- tool call deltas (arguments arrive in fragments) ----------
-            for tc_delta in delta.get("tool_calls") or []:
-                idx = tc_delta.get("index", 0)
-                slot = raw_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
-                if tc_delta.get("id"):
-                    slot["id"] = tc_delta["id"]                    # call id (first fragment)
-                fn = tc_delta.get("function", {})
-                if fn.get("name"):
-                    slot["name"] += fn["name"]                     # function name
-                if fn.get("arguments"):
-                    slot["arguments"] += fn["arguments"]           # JSON args, fragment by fragment
+                # --- tool call deltas (arguments arrive in fragments) ----------
+                for tc_delta in delta.get("tool_calls") or []:
+                    idx = tc_delta.get("index", 0)
+                    slot = raw_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                    if tc_delta.get("id"):
+                        slot["id"] = tc_delta["id"]                # call id (first fragment)
+                    fn = tc_delta.get("function", {})
+                    if fn.get("name"):
+                        slot["name"] += fn["name"]                 # function name
+                    if fn.get("arguments"):
+                        slot["arguments"] += fn["arguments"]       # JSON args, fragment by fragment
+    except OSError as e:
+        # the connection can also drop mid-stream; report it the same way as
+        # a connect-time failure so the caller can recover gracefully
+        raise ServerUnreachable(e) from e
 
     # Assemble the final assistant message exactly as the API would return it
     # unstreamed, and hand it over once.

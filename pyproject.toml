@@ -3,10 +3,18 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "lite"
+name = "lite-coding-agent"
 version = "0.1.0"
+description = "A minimal terminal coding assistant for any OpenAI-compatible API"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Zhaolun Yin", email = "zhaolunyin@proton.me" }]
 requires-python = ">=3.14"   # lower this if older versions work
 dependencies = []            # your third-party imports
 
 [project.scripts]
 lite = "lite.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lite"]   # needed because the distribution name no longer matches the package dir

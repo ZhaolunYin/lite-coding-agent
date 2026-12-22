@@ -35,14 +35,27 @@ class Tool:
 
 
 def format_arguments(arguments: dict) -> str:
-    """Render tool arguments as a single display line, e.g. `file=a.txt`.
+    """Render tool arguments for display, e.g. `file=a.txt`.
 
     Strings are shown bare; every other JSON value is shown as JSON so the
     shapes stay readable. JSON rendering lives here rather than in the
     display layer, which only ever sees plain strings.
+
+    The edit shape (`file` plus a list of `{oldText, newText}`) gets a
+    multi-line diff rendering instead: the file path on the first line, then
+    one `-` line per removed line and one `+` line per added line.
     """
     if not arguments:
         return ""
+    edits = arguments.get("edits")
+    if isinstance(edits, list) and edits and all(
+            isinstance(e, dict) and "oldText" in e and "newText" in e for e in edits):
+        lines = [str(arguments.get("file", ""))]
+        for e in edits:
+            lines += [f"- {line}" for line in str(e["oldText"]).splitlines()]
+            lines += [f"+ {line}" for line in str(e["newText"]).splitlines()]
+        return "\n".join(lines)
+
     parts = []
     for key, value in arguments.items():
         shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)

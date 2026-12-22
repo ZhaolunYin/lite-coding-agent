@@ -72,8 +72,9 @@ Then type prompts at the `>` prompt:
 ```
 
 - Reasoning tokens stream in dim gray under a `[Reasoning]` header.
-- Tool calls appear in yellow, e.g. `[shell] ls -la` followed by its output;
-  arguments are rendered as a display line, e.g. `[edit] a.txt  old  new`.
+- Tool calls appear in yellow, e.g. `[shell] ls -la` followed by its output.
+- `edit` calls render as a diff under the file name, with `-` removed lines in
+  red and `+` added lines in green.
 - `[Compacted]` (magenta) is shown when the history is summarized.
 - Press `Ctrl-C` to interrupt the current turn or exit; `Ctrl-D` to quit.
 
@@ -104,4 +105,4 @@ src/lite/
 
 ## License
 
-No license file yet — add one if you plan to share this.
+MIT — see [LICENSE](LICENSE).

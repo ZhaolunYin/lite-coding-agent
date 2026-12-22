@@ -15,6 +15,7 @@ def yellow(text):   return _wrap("33", text)   # yellow for tool calls
 def magenta(text):  return _wrap("35", text)   # cyan, used for prompts
 def cyan(text):     return _wrap("36", text)   # cyan, used for prompts
 def red(text):      return _wrap("31", text)   # red, used for errors
+def green(text):    return _wrap("32", text)   # green, used for added lines
 
 def style_stream_prefix(text):
     # Reasoning tokens stream with a dim "[thinking]" style prefix.

@@ -10,12 +10,20 @@ def _wrap(code, text):
     # Wrap `text` in an ANSI escape sequence when color is enabled.
     return f"\033[{code}m{text}\033[0m" if COLOR else text
 
-def dim(text):      return _wrap("2", text)    # faint gray, used for reasoning
-def yellow(text):   return _wrap("33", text)   # yellow for tool calls
-def magenta(text):  return _wrap("35", text)   # cyan, used for prompts
-def cyan(text):     return _wrap("36", text)   # cyan, used for prompts
-def red(text):      return _wrap("31", text)   # red, used for errors
-def green(text):    return _wrap("32", text)   # green, used for added lines
+# RGB colors
+def red(text):      return _wrap("31", text)
+def green(text):    return _wrap("32", text)
+def blue(text):     return _wrap("34", text)
+
+def white(text):    return _wrap("37", text)
+def black(text):    return _wrap("30", text)
+
+# CMY colors
+def yellow(text):   return _wrap("33", text)
+def cyan(text):     return _wrap("36", text)
+def magenta(text):  return _wrap("35", text)
+
+def dim(text):      return _wrap("2", text)
 
 def style_stream_prefix(text):
     # Reasoning tokens stream with a dim "[thinking]" style prefix.

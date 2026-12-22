@@ -12,7 +12,7 @@ server = config.get("server", {})
 BASE = server.get("base")
 MODEL = server.get("model")
 KEY = server.get("key", "dummy")
-MAX_CONTEXT = server.get("context", "32768")
+MAX_CONTEXT = server.get("context", 32768)
 
 missing = [name for name, value in (("base", BASE), ("model", MODEL)) if not value]
 if missing:

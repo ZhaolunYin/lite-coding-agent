@@ -7,7 +7,7 @@
         py = pkgs.python314Packages;
     in {
         packages.x86_64-linux.default = py.buildPythonApplication {
-            pname = "lite-code-harness";
+            pname = "lite";
             version = "0.1.0";
             src = ./.;
             pyproject = true;

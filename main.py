@@ -6,30 +6,32 @@ The assistant's answer is rendered as Markdown (headings, lists, tables,
 code fences, inline emphasis, links) using ANSI escapes -- no third-party
 libraries are used.
 
+All wire-protocol details (HTTP, JSON, SSE streaming, tool-call reassembly)
+live in chatapi.py; this file only deals in plain Python events.
+
 Env vars (all optional):
   HARNESS_URL    - OpenAI-compatible base URL   (default: http://192.168.1.11:2001/v1)
   HARNESS_MODEL  - model name                   (default: Qwen4-35B-A3B)
   HARNESS_KEY    - API key                      (default: dummy)
 """
-import json
 import os
 import re
 import subprocess
 import sys
-import urllib.error
-import urllib.request
+
+from chatapi import ServerUnreachable, stream_chat, decode_tool_calls
 
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
-BASE = os.environ.get("HARNESS_URL", "http://192.168.1.11:2001/v1")   # API base URL
-MODEL = os.environ.get("HARNESS_MODEL", "Qwen4-35B-A3B")              # model to talk to
-KEY = os.environ.get("HARNESS_KEY", "dummy")                          # bearer token
-
 MAX_TOOL_ITERATIONS = 250   # safety cap on tool-call rounds per user turn
 TOOL_TIMEOUT = 240          # seconds a single shell command may run
 MAX_OUTPUT = 524288         # max tool output chars kept (head + tail)
+
+BASE = os.environ.get("HARNESS_URL", "http://192.168.1.11:2001/v1")   # API base URL
+MODEL = os.environ.get("HARNESS_MODEL", "Qwen4-35B-A3B")              # model to talk to
+KEY = os.environ.get("HARNESS_KEY", "dummy")                          # bearer token
 
 # ---------------------------------------------------------------------------
 # ANSI formatting helpers (disabled when not a TTY or NO_COLOR is set)
@@ -279,144 +281,15 @@ class MarkdownRenderer:
         print(text, file=self._out)
 
 # ---------------------------------------------------------------------------
-# Tool definitions sent to the model
-# ---------------------------------------------------------------------------
-
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "shell",
-            "description": "Run a shell command and return its output.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "command": {"type": "string"}
-                },
-                "required": ["command"]
-            }
-        }
-    }
-]
-
-# ---------------------------------------------------------------------------
-# Streaming chat request
-# ---------------------------------------------------------------------------
-
-def stream_chat(messages):
-    """
-    Call the chat completion endpoint with stream=true.
-
-    Returns the fully assembled message dict (to append to history).
-    Yields events internally as ("reasoning"|"content"|"done", ...) tuples.
-
-    Reasoning is echoed live in dim style while streaming; visible answer
-    tokens are fed to a Markdown renderer so the answer prints formatted.
-    """
-    body = json.dumps({
-        "model": MODEL,
-        "messages": messages,
-        "tools": TOOLS,
-        "stream": True,          # ask the server for SSE token streaming
-    }).encode()
-
-    headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
-    if KEY:
-        headers["Authorization"] = f"Bearer {KEY}"
-
-    req = urllib.request.Request(f"{BASE}/chat/completions", data=body, headers=headers)
-
-    # Accumulators for the final assembled message.
-    content_parts = []      # visible answer text chunks
-    reasoning_parts = []    # thinking tokens (field varies by server)
-    tool_calls = {}         # index -> partially assembled tool call
-    md = MarkdownRenderer() # incremental markdown renderer for the answer
-
-    with urllib.request.urlopen(req, timeout=600) as r:
-        was_reasoning = False
-        for raw in r:                          # iterate SSE lines as they arrive
-            line = raw.decode("utf-8").strip()
-            if not line or not line.startswith("data:"):
-                continue                       # skip blank lines and SSE comments
-            payload = line[len("data:"):].strip()
-            if payload == "[DONE]":
-                break                          # end of the event stream
-            try:
-                chunk = json.loads(payload)
-            except json.JSONDecodeError:
-                continue                       # ignore malformed keep-alive frames
-            choices = chunk.get("choices") or [{}]   # some servers send empty choices (e.g. usage-only frames)
-            choice = choices[0]
-            delta = choice.get("delta") or {}
-
-            # --- thinking / reasoning tokens -------------------------------
-            # Different servers name this field differently; try them all.
-            reasoning = (delta.get("reasoning_content")
-                         or delta.get("reasoning")
-                         or delta.get("thinking"))
-            if reasoning:
-                if not was_reasoning:
-                    print(style_stream_prefix("\n[Reasoning]"))
-                reasoning_parts.append(reasoning)
-                print(style_stream_prefix(reasoning), end="", flush=True)
-                was_reasoning = True
-
-            # --- visible answer tokens (rendered as markdown) --------------
-            content = delta.get("content")
-            if content:
-                if was_reasoning:
-                    print("\n")
-                content_parts.append(content)
-                md.feed(content)               # rendered line-by-line as it arrives
-                was_reasoning = False
-
-            # --- tool call deltas (arguments arrive in fragments) ----------
-            for tc_delta in delta.get("tool_calls") or []:
-                idx = tc_delta.get("index", 0)
-                slot = tool_calls.setdefault(idx, {"id": "", "name": "", "arguments": ""})
-                if tc_delta.get("id"):
-                    slot["id"] = tc_delta["id"]                    # call id (first fragment)
-                fn = tc_delta.get("function", {})
-                if fn.get("name"):
-                    slot["name"] += fn["name"]                     # function name
-                if fn.get("arguments"):
-                    slot["arguments"] += fn["arguments"]           # JSON args, fragment by fragment
-
-    # Flush any trailing incomplete line, then start the next output on a fresh line
-    md.end()
-    print()
-
-    # Assemble the final assistant message exactly as the non-streaming API would return it.
-    reply = {"role": "assistant", "content": "".join(content_parts) or None}
-    if reasoning_parts:
-        reply["reasoning_content"] = "".join(reasoning_parts)
-    if tool_calls:
-        reply["tool_calls"] = [
-            {"id": tc["id"],
-             "type": "function",
-             "function": {"name": tc["name"], "arguments": tc["arguments"]}}
-            for _, tc in sorted(tool_calls.items())
-        ]
-    return reply
-
-# ---------------------------------------------------------------------------
 # Tool execution
 # ---------------------------------------------------------------------------
 
-def get_tool_args(call):
-    fn = call["function"]
-    args = json.loads(fn["arguments"])
-    cmd = args["command"]
-    return cmd
-
 def run_tool(call):
-    fn = call["function"]
-    try:
-        cmd = get_tool_args(call)
-    except Exception as e:
-        return f"error: bad tool arguments: {e}"      # errors are data for the model
-    match fn["name"]:
+    match call.name:
         case "shell":
+            cmd = call.arguments.get("command")
+            if not isinstance(cmd, str):
+                return "error: tool arguments missing 'command'"   # errors are data for the model
             try:
                 p = subprocess.run(cmd, shell=True, capture_output=True, text=True,
                                    timeout=TOOL_TIMEOUT, stdin=subprocess.DEVNULL)
@@ -429,6 +302,33 @@ def run_tool(call):
             return out or "(no output)"
         case _:
             return "error: unknown tool"
+
+# ---------------------------------------------------------------------------
+# Main loop
+# ---------------------------------------------------------------------------
+
+def _consume_turn(messages):
+    """Stream one assistant turn, rendering it live; return the reply dict."""
+    md = MarkdownRenderer()
+    was_reasoning = False
+    reply = None
+    for kind, payload in stream_chat(messages, BASE, MODEL, KEY):
+        if kind == "reasoning":
+            if not was_reasoning:
+                print(style_stream_prefix("\n[Reasoning]"))
+            print(style_stream_prefix(payload), end="", flush=True)
+            was_reasoning = True
+        elif kind == "content":
+            if was_reasoning:
+                print("\n")
+            md.feed(payload)           # rendered line-by-line as it arrives
+            was_reasoning = False
+        elif kind == "message":
+            reply = payload
+    # Flush any trailing incomplete line, then start the next output on a fresh line
+    md.end()
+    print()
+    return reply
 
 def main():
     messages = [
@@ -448,25 +348,29 @@ def main():
         messages.append({"role": "user", "content": user_input})   # record the user turn in history
         try:
             for _ in range(MAX_TOOL_ITERATIONS):               # max tool iterations per turn
-                reply = stream_chat(messages)
+                reply = _consume_turn(messages)
                 messages.append(reply)                         # keep assistant turn in history
-                calls = reply.get("tool_calls")
+                calls = decode_tool_calls(reply)
                 if not calls:
                     # No tool calls: the answer already streamed live; nothing more to print.
                     break
                 for call in calls:
-                    print(yellow(f"\n[{call['function']['name']}] $ {get_tool_args(call)}"))
-                    result = run_tool(call)
-                    print(yellow(result))
+                    if call.error:
+                        result = f"error: bad tool arguments: {call.error}"
+                        print(yellow(f"\n[{call.name}] {result}"))
+                    else:
+                        print(yellow(f"\n[{call.name}] $ {call.arguments.get('command', '')}"))
+                        result = run_tool(call)
+                        print(yellow(result))
                     messages.append({"role": "tool",             # feed result back to the model
-                                     "tool_call_id": call["id"],
+                                     "tool_call_id": call.id,
                                      "content": result})
             else:
                 print(red("[stopped: too many tool iterations]"))
         except KeyboardInterrupt:
             print(red("\n[interrupted]"))
             break
-        except urllib.error.URLError as e:
+        except ServerUnreachable as e:
             print(red(f"[error: could not reach server: {e}]"))
 
 if __name__ == "__main__":

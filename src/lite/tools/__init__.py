@@ -1,7 +1,9 @@
 from .shell import shell_tool
+from .read import read_tool
 
 TOOLS = [
-    shell_tool
+    shell_tool,
+    read_tool,
 ]
 
 TOOLS_JSON = [t.to_schema() for t in TOOLS]

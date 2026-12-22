@@ -12,6 +12,7 @@ def _wrap(code, text):
 
 def dim(text):      return _wrap("2", text)    # faint gray, used for reasoning
 def yellow(text):   return _wrap("33", text)   # yellow for tool calls
+def magenta(text):  return _wrap("35", text)   # cyan, used for prompts
 def cyan(text):     return _wrap("36", text)   # cyan, used for prompts
 def red(text):      return _wrap("31", text)   # red, used for errors
 

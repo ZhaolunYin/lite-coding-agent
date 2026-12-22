@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-
-from chatapi import ServerUnreachable, stream_chat, decode_tool_calls
-
-from config import BASE, MODEL, KEY
-from config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
-from config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL
-from tools import run_tool
+from .chatapi import ServerUnreachable, stream_chat, decode_tool_calls
+from .config import BASE, MAX_CONTEXT, MODEL, KEY
+from .config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
+from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL, FORMAT_COMPACT
+from .prompts import SYSTEM_PROMPT
+from .tools import run_tool
+from .compact import compact
 
 def _consume_turn(messages):
     """Stream one assistant turn, printing it verbatim; return the reply dict."""
@@ -24,17 +24,16 @@ def _consume_turn(messages):
             was_reasoning = False
         elif kind == "message":
             reply = payload
+        elif kind == "usage":
+            if payload and payload.get("prompt_tokens", 0) > MAX_CONTEXT:
+                print(FORMAT_COMPACT(f"\n[Compacted]"))
+                messages[:] = compact(messages)
     if not was_reasoning:
         print()                     # ensure the next output starts on a fresh line
     return reply
 
 def main():
-    messages = [
-        {
-            "role": "system",
-            "content": f"You are a helpful coding assistant."
-        }
-    ]
+    messages = [ SYSTEM_PROMPT ]
     while True:
         try:
             user_input = input(f"\n{FORMAT_INPUT('> ')}")           # read the next user prompt

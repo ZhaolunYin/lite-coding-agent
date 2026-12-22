@@ -1,0 +1,12 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lite"
+version = "0.1.0"
+requires-python = ">=3.14"   # lower this if older versions work
+dependencies = []            # your third-party imports
+
+[project.scripts]
+lite = "lite.__main__:main"

@@ -12,7 +12,7 @@ caller; see main.py for the environment variables used to set them.
 """
 import json
 import urllib.request
-from tools import TOOLS_JSON
+from .tools import TOOLS_JSON
 from dataclasses import dataclass, field
 
 
@@ -56,6 +56,9 @@ def stream_chat(messages, base, model, key=""):
         "messages": messages,
         "tools": TOOLS_JSON,
         "stream": True,          # ask the server for SSE token streaming
+        "stream_options": {
+            "include_usage": True
+        }
     }).encode()
 
     headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
@@ -68,6 +71,7 @@ def stream_chat(messages, base, model, key=""):
     content_parts = []      # visible answer text chunks
     reasoning_parts = []    # thinking tokens (field varies by server)
     raw_calls = {}          # index -> partially assembled tool call
+    usage = None            # token usage from the final chunk (if server reports it)
 
     try:
         conn = urllib.request.urlopen(req, timeout=600)
@@ -88,6 +92,8 @@ def stream_chat(messages, base, model, key=""):
                     continue                   # ignore malformed keep-alive frames
                 choices = chunk.get("choices") or [{}]   # some servers send empty choices
                 delta = choices[0].get("delta") or {}
+                if chunk.get("usage"):        # only the final chunk carries it;
+                    usage = chunk["usage"]    # keep the last non-None value
 
                 # --- thinking / reasoning tokens -------------------------------
                 # Different servers name this field differently; try them all.
@@ -133,6 +139,7 @@ def stream_chat(messages, base, model, key=""):
             for _, tc in sorted(raw_calls.items())
         ]
     yield ("message", reply)
+    yield ("usage", usage)
 
 
 def decode_tool_calls(message):

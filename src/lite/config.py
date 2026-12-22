@@ -1,0 +1,31 @@
+import os
+import sys
+from .color import dim, yellow, cyan, red, magenta
+import tomllib
+
+config_path = os.path.expanduser("~/.config/lite.toml")
+with open(config_path, "rb") as f:
+    config = tomllib.load(f)
+
+server = config.get("server", {})
+
+BASE = server.get("base")
+MODEL = server.get("model")
+KEY = server.get("key", "dummy")
+MAX_CONTEXT = server.get("context", "32768")
+
+missing = [name for name, value in (("base", BASE), ("model", MODEL)) if not value]
+if missing:
+    sys.exit(f"error: missing required config {', '.join(missing)} in [{config_path}] [server]")
+
+tools = config.get("tools", {})
+
+MAX_TOOL_ITERATIONS = tools.get("max_iterations", 250)
+TOOL_TIMEOUT = tools.get("timeout", 240)
+MAX_OUTPUT = tools.get("max_output", 524288)
+
+FORMAT_THINK = dim
+FORMAT_TOOL  = yellow
+FORMAT_COMPACT = magenta
+FORMAT_INPUT = cyan
+FORMAT_ERROR = red

@@ -1,6 +1,6 @@
 import subprocess
-from config import TOOL_TIMEOUT, MAX_OUTPUT
-from tools.base import Tool
+from ..config import TOOL_TIMEOUT, MAX_OUTPUT
+from .base import Tool
 
 def _shell(args):
     cmd = args.get("command")

@@ -1,8 +1,9 @@
+from lite.config import FORMAT_TOOL
+
 from .shell import shell_tool
 from .read import read_tool
 from .write import write_tool
 from .edit import edit_tool
-from .base import format_arguments
 
 TOOLS = [
     shell_tool,
@@ -15,6 +16,15 @@ TOOLS_JSON = [t.to_schema() for t in TOOLS]
 
 _REGISTRY = {t.name: t for t in TOOLS}
 
-def run_tool(call):
+def run_tool(call) -> str:
     tool = _REGISTRY.get(call.name)
-    return tool.execute(call.arguments) if tool else "error: unknown tool"
+    if tool is None:
+        return "error: unknown tool"
+    elif call.error:
+        return f"error: bad tool arguments: {call.error}"
+    else:
+        tool.print_args(call)
+        result = tool.execute(call.arguments)
+        print(FORMAT_TOOL(result))
+        return result
+

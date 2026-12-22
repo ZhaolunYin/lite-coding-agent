@@ -1,4 +1,4 @@
-# lite
+# lite coding agent
 
 A minimal terminal coding assistant. `lite` talks to any OpenAI-compatible chat
 API, streams the model's replies (including reasoning tokens) live in your

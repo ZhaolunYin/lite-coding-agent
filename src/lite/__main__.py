@@ -3,9 +3,8 @@ from .chatapi import ServerUnreachable, stream_chat, decode_tool_calls
 from .config import BASE, MAX_CONTEXT, MODEL, KEY
 from .config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
 from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL, FORMAT_COMPACT
-from .color import green, red
 from .prompts import SYSTEM_PROMPT
-from .tools import run_tool, format_arguments
+from .tools import run_tool
 from .compact import compact
 
 def _consume_turn(messages):
@@ -53,18 +52,7 @@ def main():
                     # No tool calls: the answer already streamed live; nothing more to print.
                     break
                 for call in calls:
-                    if call.error:
-                        result = f"error: bad tool arguments: {call.error}"
-                        print(FORMAT_TOOL(f"\n[{call.name}] {result}"))
-                    else:
-                        args = format_arguments(call.arguments).splitlines()
-                        head = args[0] if args else ""
-                        print(FORMAT_TOOL(f"\n[{call.name}] {head}".rstrip()))
-                        for line in args[1:]:           # diff-style continuation lines
-                            style = red if line.startswith("-") else green if line.startswith("+") else FORMAT_TOOL
-                            print(style(f"   {line}"))
-                        result = run_tool(call)
-                        print(FORMAT_TOOL(result))
+                    result = run_tool(call)
                     messages.append({"role": "tool",             # feed result back to the model
                                      "tool_call_id": call.id,
                                      "content": result})

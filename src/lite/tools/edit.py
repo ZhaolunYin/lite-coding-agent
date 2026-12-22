@@ -1,7 +1,8 @@
 import subprocess
 from pathlib import Path
-from ..config import TOOL_TIMEOUT, MAX_OUTPUT
-from .base import Tool
+from ..config import TOOL_TIMEOUT, MAX_OUTPUT, FORMAT_TOOL
+from ..color import red, green
+from .base import Tool, default_print
 import json
 
 def _edit(args):
@@ -49,6 +50,26 @@ def _edit(args):
         f.write(text)
     return f"Made {len(spans)} changes."
 
+def _print_edit(call):
+    """Diff-style rendering of the edit shape: the file path on the first
+    line, then one `-` line per removed line and one `+` line per added line.
+    """
+    edits = call.arguments.get("edits")
+    if not isinstance(edits, list) or not edits:
+        default_print(call.arguments)
+        return
+    lines = [str(call.arguments.get("file", ""))]
+    for e in edits:
+        if not isinstance(e, dict):
+            continue
+        lines += [f"- {line}" for line in str(e.get("oldText", "")).splitlines()]
+        lines += [f"+ {line}" for line in str(e.get("newText", "")).splitlines()]
+    lines = "\n".join(lines)
+    print(f"[{call.name}] ", end="")
+    for line in lines:
+        fmt = red if line.startswith("-") else green if line.startswith("+") else FORMAT_TOOL
+        print(fmt(line))
+
 edit_tool = Tool(
     name="edit",
     description="Edit a file.",
@@ -66,4 +87,5 @@ edit_tool = Tool(
         },
     },
     fn=_edit,
+    display=_print_edit,
 )

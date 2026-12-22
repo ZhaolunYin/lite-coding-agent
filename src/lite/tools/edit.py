@@ -1,0 +1,69 @@
+import subprocess
+from pathlib import Path
+from ..config import TOOL_TIMEOUT, MAX_OUTPUT
+from .base import Tool
+import json
+
+def _edit(args):
+    file = args.get("file")
+    edits = args.get("edits")
+    if isinstance(edits, str):
+        try:
+            edits = json.loads(edits)
+        except json.JSONDecodeError:
+            return "Error: edits must be a JSON array"
+    if not isinstance(edits, list):
+        return "Error: edits must be a non-empty array"
+    spans = []
+    try:
+        with open(file, "r") as f:
+            text = f.read()
+        for i, e in enumerate(edits):
+            if not isinstance(e, dict):
+                return f"Error: edits[{i}] must be an object"
+            old, new = e.get("oldText"), e.get("newText")
+            if not isinstance(old, str) or not old or not isinstance(new, str):
+                return f"Error: edits[{i}] must have a non-empty oldText and a newText"
+            start = text.find(old)
+            if start == -1:
+                return f"Error: edits[{i}] oldText was not found."
+            if text.find(old, start + 1) != -1:
+                return f"Error: edits[{i}] multiple occurences of oldText were found."
+            spans.append((start, start + len(old), new))
+    except FileNotFoundError:
+        return "Error: file not found."
+    except PermissionError:
+        return "Error: You don't have permission to read this file."
+    except UnicodeDecodeError:
+        return "Error: The file isn't valid UTF-8 text."
+    except OSError as e:
+        return f"Error opening file: {e}"
+    spans.sort()
+    for i, a in enumerate(spans):
+        for b in spans[i:]:
+            if (a[0] > b[0] and a[0] < b[1]) or (a[1] > b[0] and a[1] < b[1]):
+                return "Error: edits overlap. Merge them into one."
+    for start, end , new in reversed(spans):
+        text = text[:start] + new + text[end:]
+    with open(file, "w") as f:
+        f.write(text)
+    return f"Made {len(spans)} changes."
+
+edit_tool = Tool(
+    name="edit",
+    description="Edit a file.",
+    parameters={
+        "file": {"type": "string"}, 
+        "edits": {
+            "type": "array", 
+            "items": {
+                "type": "object",
+                "properties": {
+                    "oldText": {"type": "string"},
+                    "newText": {"type": "string"},
+                },
+            },
+        },
+    },
+    fn=_edit,
+)

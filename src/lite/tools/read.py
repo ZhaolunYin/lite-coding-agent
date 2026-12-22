@@ -9,15 +9,18 @@ def _read(args):
         return "error: tool arguments missing 'file'"   # errors are data for the model
     try:
         with open(file, "r", encoding="utf-8") as f:
-            out = f.read()
+            lines = f.read().splitlines()
     except FileNotFoundError:
-        return "Error: 'notes.txt' was not found."
+        return "Error: file not found."
     except PermissionError:
         return "Error: You don't have permission to read this file."
     except UnicodeDecodeError:
         return "Error: The file isn't valid UTF-8 text."
     except OSError as e:
         return f"Error opening file: {e}"
+    # render with line numbers, e.g. "    1 | line one"
+    width = max(4, len(str(len(lines))))
+    out = "\n".join(f"{i:>{width}} | {line}" for i, line in enumerate(lines, 1))
     if out and len(out) > MAX_OUTPUT: # keep head and tail of huge output
         half = MAX_OUTPUT // 2
         out = out[:half] + "\n[truncated]\n" + out[-half:]
@@ -25,7 +28,7 @@ def _read(args):
 
 read_tool = Tool(
     name="read",
-    description="Read a file.",
+    description="Read a file. Output includes line numbers.",
     parameters={"file": {"type": "string"}},
     fn=_read,
 )

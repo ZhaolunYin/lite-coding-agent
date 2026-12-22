@@ -4,7 +4,7 @@ from .config import BASE, MAX_CONTEXT, MODEL, KEY
 from .config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
 from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL, FORMAT_COMPACT
 from .prompts import SYSTEM_PROMPT
-from .tools import run_tool
+from .tools import run_tool, format_arguments
 from .compact import compact
 
 def _consume_turn(messages):
@@ -56,7 +56,8 @@ def main():
                         result = f"error: bad tool arguments: {call.error}"
                         print(FORMAT_TOOL(f"\n[{call.name}] {result}"))
                     else:
-                        print(FORMAT_TOOL(f"\n[{call.name}] $ {call.arguments.get('command', '')}"))
+                        args = format_arguments(call.arguments)
+                        print(FORMAT_TOOL(f"\n[{call.name}] {args}".rstrip()))
                         result = run_tool(call)
                         print(FORMAT_TOOL(result))
                     messages.append({"role": "tool",             # feed result back to the model

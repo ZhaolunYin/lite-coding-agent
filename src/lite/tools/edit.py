@@ -40,10 +40,9 @@ def _edit(args):
     except OSError as e:
         return f"Error opening file: {e}"
     spans.sort()
-    for i, a in enumerate(spans):
-        for b in spans[i:]:
-            if (a[0] > b[0] and a[0] < b[1]) or (a[1] > b[0] and a[1] < b[1]):
-                return "Error: edits overlap. Merge them into one."
+    for (s1, e1, _), (s2, e2, _) in zip(spans, spans[1:]):
+        if s2 < e1:                       # next span starts inside this one
+            return "Error: edits overlap. Merge them into one."
     for start, end , new in reversed(spans):
         text = text[:start] + new + text[end:]
     with open(file, "w") as f:
@@ -56,7 +55,7 @@ def _print_edit(call):
     """
     edits = call.arguments.get("edits")
     if not isinstance(edits, list) or not edits:
-        default_print(call.arguments)
+        default_print(call)
         return
     lines = [str(call.arguments.get("file", ""))]
     for e in edits:
@@ -65,8 +64,8 @@ def _print_edit(call):
         lines += [f"- {line}" for line in str(e.get("oldText", "")).splitlines()]
         lines += [f"+ {line}" for line in str(e.get("newText", "")).splitlines()]
     lines = "\n".join(lines)
-    print(f"[{call.name}] ", end="")
-    for line in lines:
+    print(FORMAT_TOOL(f"[{call.name}] "), end="")
+    for line in lines.split("\n"):
         fmt = red if line.startswith("-") else green if line.startswith("+") else FORMAT_TOOL
         print(fmt(line))
 

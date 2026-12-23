@@ -20,7 +20,7 @@ def default_print(call):
         parts.append(f"{shown}")
     lines = " ".join(parts)
     print(FORMAT_TOOL(f"\n[{call.name}] "), end="")
-    for line in lines:
+    for line in lines.split("\n"):
         print(FORMAT_TOOL(f"    {line}"))
 
 @dataclass

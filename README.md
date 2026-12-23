@@ -34,6 +34,8 @@ mkdir -p ~/.config && $EDITOR ~/.config/lite.toml
 ```
 
 ```toml
+show_reasoning = true               # optional: display reasoning tokens (defaults to true)
+
 [server]
 base = "http://localhost:8000/v1"   # required: API base URL
 model = "your-model-name"           # required: model name
@@ -44,7 +46,16 @@ context = 32768                     # optional: prompt token limit that triggers
 max_iterations = 250                # optional: max tool calls per turn
 timeout = 240                       # optional: shell timeout in seconds
 max_output = 524288                 # optional: max tool output bytes before truncation
+
+[prompts]
+system_append = ""                  # optional: text appended verbatim to the system prompt
+compact_append = ""                 # optional: text appended verbatim to the compaction prompt
 ```
+
+The `system_append` and `compact_append` strings are joined onto the built-in
+system and compaction prompts when set, so you can add project-specific or
+task-specific instructions without editing `prompts.py`. Empty or omitted
+values are ignored.
 
 `base` and `model` are required; `lite` exits with an error naming the missing
 keys if either is absent.
@@ -79,14 +90,15 @@ The flake provides `lite` as a `buildPythonApplication` on `x86_64-linux`.
 lite
 ```
 
-Then type prompts at the `>` prompt:
+Then type prompts at the `|>` prompt:
 
 ```
-> fix the failing test in test_main.py
-> what does src/lite/config.py do?
+|> fix the failing test in test_main.py
+|> what does src/lite/config.py do?
 ```
 
-- Reasoning tokens stream in dim gray under a `[Reasoning]` header.
+- Reasoning tokens stream in dim gray under a `[Reasoning]` header
+  (set `show_reasoning = false` in the config to hide them).
 - Tool calls appear in yellow, e.g. `[shell] ls -la` followed by its output.
 - `edit` calls render as a diff under the file name, with `-` removed lines in
   red and `+` added lines in green.
@@ -95,8 +107,8 @@ Then type prompts at the `>` prompt:
 - A turn that exceeds `max_iterations` tool calls stops with
   `[stopped: too many tool iterations]`; the history is kept so you can
   continue with a new prompt.
-- `Ctrl-C` aborts the current turn and exits; `Ctrl-D` quits at the prompt.
-  Blank input is ignored.
+- `Ctrl-C` aborts the current turn (printing `[interrupted]`) and exits;
+  `Ctrl-D` quits at the prompt. Blank input is ignored.
 
 ## Tools
 
@@ -108,7 +120,7 @@ Then type prompts at the `>` prompt:
 | `edit`  | `file` (string), `edits` (array of `{oldText, newText}`) | Replace unique occurrences of `oldText` |
 
 `shell` runs with `stdin` connected to `/dev/null`, so commands can never hang
-waiting for input. All four tools truncate oversized output at `max_output`
+waiting for input. `shell` and `read` truncate oversized output at `max_output`
 bytes, keeping the head and tail of the result joined by a `[truncated]` marker.
 The `timeout` setting applies to `shell` only; `read`/`write`/`edit` return
 errors as strings (e.g. file not found, permission denied) rather than raising,

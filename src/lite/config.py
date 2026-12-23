@@ -18,6 +18,13 @@ missing = [name for name, value in (("base", BASE), ("model", MODEL)) if not val
 if missing:
     sys.exit(f"error: missing required config {', '.join(missing)} in [{config_path}] [server]")
 
+SHOW_REASONING = config.get("show_reasoning", True)   # display model reasoning tokens
+
+prompts = config.get("prompts", {})
+
+SYSTEM_APPEND = prompts.get("system_append", "")      # text appended to the system prompt
+COMPACT_APPEND = prompts.get("compact_append", "")    # text appended to the compaction prompt
+
 tools = config.get("tools", {})
 
 MAX_TOOL_ITERATIONS = tools.get("max_iterations", 250)

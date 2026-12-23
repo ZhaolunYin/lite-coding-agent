@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 from .chatapi import ServerUnreachable, stream_chat, decode_tool_calls
-from .config import BASE, MAX_CONTEXT, MODEL, KEY
+from .config import BASE, MAX_CONTEXT, MODEL, KEY, SHOW_REASONING
 from .config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
 from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL, FORMAT_COMPACT
 from .prompts import SYSTEM_PROMPT
 from .tools import run_tool
+from .commands import run_command
 from .compact import compact
 
 def _consume_turn(messages):
@@ -13,10 +14,11 @@ def _consume_turn(messages):
     reply = None
     for kind, payload in stream_chat(messages, BASE, MODEL, KEY):
         if kind == "reasoning":
-            if not was_reasoning:
-                print(FORMAT_THINK("\n[Reasoning]"))
-            print(FORMAT_THINK(payload), end="", flush=True)
-            was_reasoning = True
+            if SHOW_REASONING:
+                if not was_reasoning:
+                    print(FORMAT_THINK("\n[Reasoning]"))
+                print(FORMAT_THINK(payload), end="", flush=True)
+                was_reasoning = True
         elif kind == "content":
             if was_reasoning:
                 print("\n")
@@ -36,16 +38,22 @@ def main():
     messages = [ SYSTEM_PROMPT ]
     while True:
         try:
-            user_input = input(f"\n{FORMAT_INPUT('> ')}")           # read the next user prompt
+            user_input = input(f"\n{FORMAT_INPUT('|> ')}")           # read the next user prompt
         except (EOFError, KeyboardInterrupt):
             print()
             break
         if not user_input.strip():
             continue
+        if user_input.startswith("/"):
+            run_command(user_input.split())
+            continue
         messages.append({"role": "user", "content": user_input})   # record the user turn in history
         try:
             for _ in range(MAX_TOOL_ITERATIONS):               # max tool iterations per turn
                 reply = _consume_turn(messages)
+                if not isinstance(reply, dict):
+                    print(FORMAT_ERROR("[stopped: server sent no message]"))
+                    break
                 messages.append(reply)                         # keep assistant turn in history
                 calls = decode_tool_calls(reply)
                 if not calls:

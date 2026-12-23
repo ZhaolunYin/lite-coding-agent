@@ -15,7 +15,6 @@ def silent_turn(messages):
 
 def compact(messages):
     """Replace history with [system, summary]; never mutates the input.
-
     Returns the original list unchanged if summarization fails.
     """
     prompt = messages + [ COMPACTION_PROMPT ]

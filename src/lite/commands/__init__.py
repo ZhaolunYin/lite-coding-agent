@@ -1,5 +1,6 @@
 from .base import Command
 from .exit import exit_command
+from .resume import resume_command
 from ..config import FORMAT_ERROR
 
 def _help():
@@ -14,6 +15,7 @@ help_command = Command(
 )
 
 COMMANDS = [
+    resume_command,
     exit_command,
     help_command,
 ]

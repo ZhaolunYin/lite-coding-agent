@@ -7,6 +7,9 @@ from .prompts import SYSTEM_PROMPT
 from .tools import run_tool
 from .commands import run_command
 from .compact import compact
+from .sessions import save_session, gen_session_id, gen_session_time, MESSAGES, SESSION_ID, SESSION_TIME
+import uuid
+import datetime
 
 def _consume_turn(messages):
     """Stream one assistant turn, printing it verbatim; return the reply dict."""
@@ -35,7 +38,6 @@ def _consume_turn(messages):
     return reply
 
 def main():
-    messages = [ SYSTEM_PROMPT ]
     while True:
         try:
             user_input = input(f"\n{FORMAT_INPUT('|> ')}")           # read the next user prompt
@@ -47,21 +49,22 @@ def main():
         if user_input.startswith("/"):
             run_command(user_input.split())
             continue
-        messages.append({"role": "user", "content": user_input})   # record the user turn in history
+        MESSAGES.append({"role": "user", "content": user_input})   # record the user turn in history
+        save_session(MESSAGES, SESSION_ID, SESSION_TIME)
         try:
             for _ in range(MAX_TOOL_ITERATIONS):               # max tool iterations per turn
-                reply = _consume_turn(messages)
+                reply = _consume_turn(MESSAGES)
                 if not isinstance(reply, dict):
                     print(FORMAT_ERROR("[stopped: server sent no message]"))
                     break
-                messages.append(reply)                         # keep assistant turn in history
+                MESSAGES.append(reply)                         # keep assistant turn in history
                 calls = decode_tool_calls(reply)
                 if not calls:
                     # No tool calls: the answer already streamed live; nothing more to print.
                     break
                 for call in calls:
                     result = run_tool(call)
-                    messages.append({"role": "tool",             # feed result back to the model
+                    MESSAGES.append({"role": "tool",             # feed result back to the model
                                      "tool_call_id": call.id,
                                      "content": result})
             else:
@@ -71,6 +74,7 @@ def main():
             break
         except ServerUnreachable as e:
             print(FORMAT_ERROR(f"[error: could not reach server: {e}]"))
+        save_session(MESSAGES, SESSION_ID, SESSION_TIME)
 
 if __name__ == "__main__":
     main()

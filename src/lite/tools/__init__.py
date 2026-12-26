@@ -38,7 +38,10 @@ def run_tool(call) -> str:
         return f"error: bad tool arguments: {call.error}"
     else:
         tool.print_args(call)
-        result = tool.execute(call.arguments)
+        try:
+            result = tool.execute(call.arguments)
+        except Exception as e:      # a tool that raises must not stop the loop:
+            result = f"error: {e}"  # errors are strings the model can react to
         if SHOW_TOOL_OUTPUT:
             print(FORMAT_TOOL(result))
         return result

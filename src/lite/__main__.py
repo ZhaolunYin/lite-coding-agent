@@ -50,7 +50,10 @@ def main():
         if not user_input.strip():
             continue
         if user_input.startswith("/"):
-            run_command(user_input.split())
+            try:
+                run_command(user_input.split())
+            except SystemExit:                  # /exit ends the loop the same way
+                break                           # Ctrl-D does, so the hint below prints
             continue
         # Session state is read through the module, not imported by value:
         # /resume rebinds these names and the loop must see the new ones.

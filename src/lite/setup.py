@@ -50,6 +50,7 @@ def write_config(path, base, model, key, context):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+    os.chmod(path, 0o600)           # the file may hold the API key
 
 def first_time_setup(path):
     print(f"\n{bold('First run:')} no config file at {dim(path)}")

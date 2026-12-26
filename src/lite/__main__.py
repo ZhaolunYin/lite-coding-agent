@@ -5,6 +5,7 @@ from .config import FORMAT_INPUT, FORMAT_ERROR, FORMAT_COMPACT
 from .tools import run_tool
 from .commands import run_command
 from .compact import compact
+from .plugins import load_plugins
 from .render import TurnRenderer
 from . import sessions
 from .sessions import save_session
@@ -32,6 +33,7 @@ def _consume_turn(messages):
     return reply
 
 def main():
+    load_plugins()
     parser = argparse.ArgumentParser(prog="lite", description="A minimal coding agent.")
     parser.add_argument("-r", "--resume", nargs="?", const=[], default=None, help=resume_command.description)
     args = parser.parse_args()

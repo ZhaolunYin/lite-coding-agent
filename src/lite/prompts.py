@@ -1,7 +1,7 @@
 """System and compaction prompts.
 
 The base texts are constants below. The config options `system_append` and
-`compact_append` (plain strings in lite.toml) are appended verbatim when set,
+`compact_append` (plain strings in config.toml) are appended verbatim when set,
 so users can add project-specific instructions without editing this module.
 """
 from .config import SYSTEM_APPEND, COMPACT_APPEND

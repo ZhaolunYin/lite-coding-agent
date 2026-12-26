@@ -17,6 +17,19 @@ TOOLS_JSON = [t.to_schema() for t in TOOLS]
 
 _REGISTRY = {t.name: t for t in TOOLS}
 
+def register(tool):
+    """Add a tool at runtime, keeping the list, schema, and dispatch map in sync.
+
+    The three structures are updated in place rather than rebound: chatapi takes
+    its own reference to TOOLS_JSON at import time, so rebinding the name here
+    would leave the request body pointing at the original list.
+    """
+    if tool.name in _REGISTRY:
+        raise ValueError(f"tool already registered: {tool.name}")
+    TOOLS.append(tool)
+    TOOLS_JSON.append(tool.to_schema())
+    _REGISTRY[tool.name] = tool
+
 def run_tool(call) -> str:
     tool = _REGISTRY.get(call.name)
     if tool is None:

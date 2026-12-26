@@ -21,6 +21,17 @@ COMMANDS = [
 
 _REGISTRY = {c.name: c for c in COMMANDS}
 
+def register(command):
+    """Add a command at runtime, keeping the list and dispatch map in sync.
+
+    Both are updated in place: _help() reads COMMANDS as a module global, so
+    rebinding the name here would leave it rendering the original list.
+    """
+    if command.name in _REGISTRY:
+        raise ValueError(f"command already registered: {command.name}")
+    COMMANDS.append(command)
+    _REGISTRY[command.name] = command
+
 def run_command(args: list[str]):
     cmd = _REGISTRY.get(args[0])
     if cmd is None:

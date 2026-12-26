@@ -8,7 +8,7 @@
     in {
         packages.x86_64-linux.default = py.buildPythonApplication {
             pname = "lite";
-            version = "0.1.4";
+            version = "0.2.1";
             src = ./.;
             pyproject = true;
             build-system = [ py.hatchling ];

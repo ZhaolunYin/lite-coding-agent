@@ -12,12 +12,27 @@ caller; see main.py for the environment variables used to set them.
 """
 import json
 import urllib.request
+import urllib.error
 from .tools import TOOLS_JSON
 from dataclasses import dataclass, field
 
 
 class ServerUnreachable(Exception):
     """The API server could not be contacted (connection failure/timeout)."""
+
+
+class APIError(Exception):
+    """The server was reached but rejected the request with an error status.
+
+    Kept distinct from ServerUnreachable because the remedy differs: a bad
+    key, context overflow, or rate limit needs a different fix than a dead
+    connection.
+    """
+
+    def __init__(self, status, detail=""):
+        self.status = status
+        self.detail = detail
+        super().__init__(f"HTTP {status}: {detail}" if detail else f"HTTP {status}")
 
 
 @dataclass
@@ -49,7 +64,8 @@ def stream_chat(messages, base, model, key=""):
     The message dict is in the conversation-history format the server expects
     (assistant role + optional tool_calls); callers append it verbatim.
 
-    Raises ServerUnreachable if the server cannot be reached.
+    Raises ServerUnreachable if the server cannot be reached, APIError if it
+    rejects the request with an HTTP error status.
     """
     body = json.dumps({
         "model": model,
@@ -75,6 +91,11 @@ def stream_chat(messages, base, model, key=""):
 
     try:
         conn = urllib.request.urlopen(req, timeout=600)
+    except urllib.error.HTTPError as e:
+        # HTTPError subclasses OSError, so it must be handled first: the
+        # request got through and the server answered with an error status.
+        detail = e.read().decode("utf-8", "replace").strip()
+        raise APIError(e.code, (detail or e.reason)[:500]) from e
     except OSError as e:
         raise ServerUnreachable(e) from e
     try:

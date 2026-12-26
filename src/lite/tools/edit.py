@@ -6,6 +6,8 @@ import json
 def _edit(args):
     file = args.get("file")
     edits = args.get("edits")
+    if not isinstance(file, str):
+        return "error: tool arguments missing 'file'"   # errors are data for the model
     if isinstance(edits, str):
         try:
             edits = json.loads(edits)

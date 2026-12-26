@@ -68,6 +68,8 @@ def change_session_time(session_id, session_time):
 
 def get_sessions():
     path = _get_path()
+    if not path.is_dir():
+        return []                       # nothing saved for this directory yet
     files = path.iterdir()
     session_ids = []
     for f in files:

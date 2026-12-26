@@ -1,11 +1,12 @@
-from .chatapi import ServerUnreachable, stream_chat, decode_tool_calls
+from .chatapi import ServerUnreachable, APIError, stream_chat, decode_tool_calls
 from .config import BASE, MAX_CONTEXT, MODEL, KEY, SHOW_REASONING
 from .config import MAX_TOOL_ITERATIONS
 from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_COMPACT
 from .tools import run_tool
 from .commands import run_command
 from .compact import compact
-from .sessions import save_session, MESSAGES, SESSION_ID, SESSION_TIME
+from . import sessions
+from .sessions import save_session
 from .commands.resume import resume, resume_command
 import argparse
 
@@ -54,24 +55,26 @@ def main():
         if user_input.startswith("/"):
             run_command(user_input.split())
             continue
-        MESSAGES.append({"role": "user", "content": user_input})   # record the user turn in history
-        save_session(MESSAGES, SESSION_ID, SESSION_TIME)
+        # Session state is read through the module, not imported by value:
+        # /resume rebinds these names and the loop must see the new ones.
+        sessions.MESSAGES.append({"role": "user", "content": user_input})   # record the user turn in history
+        save_session(sessions.MESSAGES, sessions.SESSION_ID, sessions.SESSION_TIME)
         try:
             for _ in range(MAX_TOOL_ITERATIONS):               # max tool iterations per turn
-                reply = _consume_turn(MESSAGES)
+                reply = _consume_turn(sessions.MESSAGES)
                 if not isinstance(reply, dict):
                     print(FORMAT_ERROR("[stopped: server sent no message]"))
                     break
-                MESSAGES.append(reply)                         # keep assistant turn in history
+                sessions.MESSAGES.append(reply)                # keep assistant turn in history
                 calls = decode_tool_calls(reply)
                 if not calls:
                     # No tool calls: the answer already streamed live; nothing more to print.
                     break
                 for call in calls:
                     result = run_tool(call)
-                    MESSAGES.append({"role": "tool",             # feed result back to the model
-                                     "tool_call_id": call.id,
-                                     "content": result})
+                    sessions.MESSAGES.append({"role": "tool",   # feed result back to the model
+                                             "tool_call_id": call.id,
+                                             "content": result})
             else:
                 print(FORMAT_ERROR("[stopped: too many tool iterations]"))
         except KeyboardInterrupt:
@@ -79,7 +82,9 @@ def main():
             break
         except ServerUnreachable as e:
             print(FORMAT_ERROR(f"[error: could not reach server: {e}]"))
-        save_session(MESSAGES, SESSION_ID, SESSION_TIME)
+        except APIError as e:
+            print(FORMAT_ERROR(f"[error: {e}]"))
+        save_session(sessions.MESSAGES, sessions.SESSION_ID, sessions.SESSION_TIME)
 
 if __name__ == "__main__":
     main()

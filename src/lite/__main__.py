@@ -1,39 +1,34 @@
 from .chatapi import ServerUnreachable, APIError, stream_chat, decode_tool_calls
-from .config import BASE, MAX_CONTEXT, MODEL, KEY, SHOW_REASONING
+from .config import BASE, MAX_CONTEXT, MODEL, KEY
 from .config import MAX_TOOL_ITERATIONS
-from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_COMPACT
+from .config import FORMAT_INPUT, FORMAT_ERROR, FORMAT_COMPACT
 from .tools import run_tool
 from .commands import run_command
 from .compact import compact
+from .render import TurnRenderer
 from . import sessions
 from .sessions import save_session
 from .commands.resume import resume, resume_command
 import argparse
 
 def _consume_turn(messages):
-    """Stream one assistant turn, printing it verbatim; return the reply dict."""
-    was_reasoning = False
+    """Stream one assistant turn, rendering it as it arrives; return the reply dict."""
+    renderer = TurnRenderer()
     reply = None
     for kind, payload in stream_chat(messages, BASE, MODEL, KEY):
         if kind == "reasoning":
-            if SHOW_REASONING:
-                if not was_reasoning:
-                    print(FORMAT_THINK("\n[Reasoning]"))
-                print(FORMAT_THINK(payload), end="", flush=True)
-                was_reasoning = True
+            renderer.reasoning(payload)
         elif kind == "content":
-            if was_reasoning:
-                print("\n")
-            print(payload, end="", flush=True)   # raw text, no markdown processing
-            was_reasoning = False
+            renderer.content(payload)
         elif kind == "message":
             reply = payload
         elif kind == "usage":
             if payload and payload.get("prompt_tokens", 0) > MAX_CONTEXT:
-                print(FORMAT_COMPACT(f"\n[Compacted]"))
-                messages[:] = compact(messages)
-    if not was_reasoning:
-        print()                     # ensure the next output starts on a fresh line
+                compacted = compact(messages)
+                if compacted:
+                    messages[:] = compacted
+                    print(FORMAT_COMPACT(f"\n[Compacted]"))
+    renderer.done()
     return reply
 
 def main():
@@ -85,6 +80,9 @@ def main():
         except APIError as e:
             print(FORMAT_ERROR(f"[error: {e}]"))
         save_session(sessions.MESSAGES, sessions.SESSION_ID, sessions.SESSION_TIME)
+
+    print(f"Resume this session:")
+    print(f"lite --resume {sessions.SESSION_ID}")
 
 if __name__ == "__main__":
     main()

@@ -24,6 +24,7 @@ def cyan(text):     return _wrap("36", text)
 def magenta(text):  return _wrap("35", text)
 
 def dim(text):      return _wrap("2", text)
+def bold(text):     return _wrap("1", text)
 
 def style_stream_prefix(text):
     # Reasoning tokens stream with a dim "[thinking]" style prefix.

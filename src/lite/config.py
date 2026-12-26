@@ -1,11 +1,20 @@
 import os
 import sys
 from .color import dim, yellow, cyan, red, magenta
+from .setup import first_time_setup
 import tomllib
 
 config_path = os.path.expanduser("~/.config/lite.toml")
-with open(config_path, "rb") as f:
-    config = tomllib.load(f)
+
+def _load():
+    with open(config_path, "rb") as f:
+        return tomllib.load(f)
+
+try:
+    config = _load()
+except FileNotFoundError:
+    first_time_setup(config_path)      # writes the file, or exits if the user cancels
+    config = _load()
 
 server = config.get("server", {})
 

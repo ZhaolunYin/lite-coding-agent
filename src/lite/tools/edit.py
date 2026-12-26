@@ -17,7 +17,7 @@ def _edit(args):
         return "Error: edits must be a non-empty array"
     spans = []
     try:
-        with open(file, "r") as f:
+        with open(file, "r", encoding="utf-8") as f:
             text = f.read()
         for i, e in enumerate(edits):
             if not isinstance(e, dict):
@@ -45,7 +45,7 @@ def _edit(args):
             return "Error: edits overlap. Merge them into one."
     for start, end , new in reversed(spans):
         text = text[:start] + new + text[end:]
-    with open(file, "w") as f:
+    with open(file, "w", encoding="utf-8") as f:
         f.write(text)
     return f"Made {len(spans)} changes."
 

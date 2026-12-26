@@ -17,6 +17,8 @@ Pure Python standard library: no third-party dependencies.
   limit, the history is summarized into a checkpoint and replaced
 - **Colored output** — respects `NO_COLOR` and non-TTY stdout
 - **No CLI flags** — everything is driven by the config file
+- **First-run setup** — when the config file is missing, `lite` asks for the server
+  details and writes it for you
 
 ## Requirements
 
@@ -25,9 +27,25 @@ Pure Python standard library: no third-party dependencies.
 
 ## Configuration
 
-`lite` reads its config from `~/.config/lite.toml` at startup. **The file must
-exist** — there is no built-in default config, and `lite` raises a `FileNotFoundError`
-if it is missing. Create it before the first run:
+`lite` reads its config from `~/.config/lite.toml` at startup. When that file does not
+exist, the first run starts a short setup that asks for the values it cannot guess and
+writes the file:
+
+```
+First run: no config file at ~/.config/lite.toml
+Values in [brackets] are the defaults; press Enter to keep them.
+
+API base URL [http://localhost:8000/v1]:
+Model name:
+API key (blank to use "dummy"):
+Context window in tokens [32768]:
+
+Wrote ~/.config/lite.toml
+```
+
+Keys left blank are omitted from the file, so the defaults below apply. `Ctrl-C` or
+`Ctrl-D` cancels the setup and writes nothing. You can also create the file yourself
+before the first run instead:
 
 ```sh
 mkdir -p ~/.config && $EDITOR ~/.config/lite.toml
@@ -136,6 +154,7 @@ src/lite/
   __main__.py   # REPL, tool loop, turn streaming
   chatapi.py    # all JSON/wire protocol: SSE parsing, tool-call reassembly
   config.py     # ~/.config/lite.toml loading, format helpers
+  setup.py      # first-run config setup
   prompts.py    # system + compaction prompts
   compact.py    # context summarization
   color.py      # ANSI helpers (NO_COLOR aware)

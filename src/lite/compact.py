@@ -15,11 +15,11 @@ def silent_turn(messages):
 
 def compact(messages):
     """Replace history with [system, summary]; never mutates the input.
-    Returns the original list unchanged if summarization fails.
+    Returns None if summarization fails, leaving the caller's history alone.
     """
     prompt = messages + [ COMPACTION_PROMPT ]
     reply = silent_turn(prompt)
     summary = (reply or {}).get("content")
     if not summary:
-        return messages                     # compaction failed; keep history
+        return None                         # compaction failed; keep history
     return [ SYSTEM_PROMPT, {"role": "assistant", "content": summary} ]

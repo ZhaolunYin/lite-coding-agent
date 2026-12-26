@@ -18,6 +18,8 @@ def _shell(args):
         out = p.stdout + p.stderr
     except subprocess.TimeoutExpired:
         out = f"error: timed out after {TOOL_TIMEOUT}s"
+    except Exception as e:
+        out = f"error: {e}"
     if len(out) > MAX_OUTPUT: # keep head and tail of huge output
         half = MAX_OUTPUT // 2
         out = out[:half] + "\n[truncated]\n" + out[-half:]

@@ -139,7 +139,7 @@ def stream_chat(messages, base, model, key=""):
                         slot["id"] = tc_delta["id"]                # call id (first fragment)
                     fn = tc_delta.get("function", {})
                     if fn.get("name"):
-                        slot["name"] += fn["name"]                 # function name
+                        slot["name"] = slot["name"] or fn["name"]  # function name (servers may repeat it)
                     if fn.get("arguments"):
                         slot["arguments"] += fn["arguments"]       # JSON args, fragment by fragment
     except OSError as e:

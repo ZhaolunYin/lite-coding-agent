@@ -3,7 +3,6 @@ from typing import Callable
 from dataclasses import dataclass
 
 from ..config import FORMAT_TOOL
-from ..color import red, green
 
 def default_print(call):
     """Default argument formatter: render tool arguments for display.

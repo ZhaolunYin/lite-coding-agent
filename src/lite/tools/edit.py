@@ -1,6 +1,4 @@
-import subprocess
-from pathlib import Path
-from ..config import TOOL_TIMEOUT, MAX_OUTPUT, FORMAT_TOOL
+from ..config import FORMAT_TOOL
 from ..color import red, green
 from .base import Tool, default_print
 import json

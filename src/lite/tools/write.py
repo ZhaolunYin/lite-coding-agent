@@ -1,6 +1,4 @@
-import subprocess
 from pathlib import Path
-from ..config import TOOL_TIMEOUT, MAX_OUTPUT
 from .base import Tool
 
 def _write(args):

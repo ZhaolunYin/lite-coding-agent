@@ -8,7 +8,6 @@ from .config import FORMAT_TOOL
 from .color import cyan, green, yellow, white
 
 _STATE_PATH = "~/.local/state/lite/"
-import datetime
 
 def _get_path():
     cwd = os.getcwd().lstrip(os.sep)

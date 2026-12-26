@@ -1,5 +1,4 @@
-import subprocess
-from ..config import TOOL_TIMEOUT, MAX_OUTPUT
+from ..config import MAX_OUTPUT
 from .base import Tool
 
 def _read(args):

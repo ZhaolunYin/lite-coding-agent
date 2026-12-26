@@ -1,15 +1,13 @@
-#!/usr/bin/env python3
 from .chatapi import ServerUnreachable, stream_chat, decode_tool_calls
 from .config import BASE, MAX_CONTEXT, MODEL, KEY, SHOW_REASONING
-from .config import MAX_TOOL_ITERATIONS, TOOL_TIMEOUT, MAX_OUTPUT
-from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_TOOL, FORMAT_COMPACT
-from .prompts import SYSTEM_PROMPT
+from .config import MAX_TOOL_ITERATIONS
+from .config import FORMAT_THINK, FORMAT_INPUT, FORMAT_ERROR, FORMAT_COMPACT
 from .tools import run_tool
 from .commands import run_command
 from .compact import compact
-from .sessions import save_session, gen_session_id, gen_session_time, MESSAGES, SESSION_ID, SESSION_TIME
-import uuid
-import datetime
+from .sessions import save_session, MESSAGES, SESSION_ID, SESSION_TIME
+from .commands.resume import resume, resume_command
+import argparse
 
 def _consume_turn(messages):
     """Stream one assistant turn, printing it verbatim; return the reply dict."""
@@ -38,6 +36,13 @@ def _consume_turn(messages):
     return reply
 
 def main():
+    parser = argparse.ArgumentParser(prog="lite", description="A minimal coding agent.")
+    parser.add_argument("-r", "--resume", nargs="?", const=[], default=None, help=resume_command.description)
+    args = parser.parse_args()
+    if args.resume is not None:
+        s = args.resume if not args.resume else [ args.resume ]
+        resume(s)
+
     while True:
         try:
             user_input = input(f"\n{FORMAT_INPUT('|> ')}")           # read the next user prompt

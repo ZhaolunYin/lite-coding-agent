@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lite-coding-agent"
-version = "0.2.2"
+version = "0.2.3"
 description = "A minimal terminal coding assistant for any OpenAI-compatible API"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Zhaolun Yin", email = "zhaolunyin@proton.me" }]
-requires-python = ">=3.14"   # lower this if older versions work
+requires-python = ">=3.13"   # lower this if older versions work
 dependencies = []            # your third-party imports
 
 [project.scripts]

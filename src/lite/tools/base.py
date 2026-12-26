@@ -18,9 +18,9 @@ def default_print(call):
         shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
         parts.append(f"{shown}")
     lines = " ".join(parts)
-    print(FORMAT_TOOL(f"\n[{call.name}] "), end="")
+    print(FORMAT_TOOL(f"\n[{call.name}]"), end="")
     for line in lines.split("\n"):
-        print(FORMAT_TOOL(f"    {line}"))
+        print(FORMAT_TOOL(f" {line}"))
 
 @dataclass
 class Tool:

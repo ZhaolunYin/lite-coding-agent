@@ -17,11 +17,10 @@ class TurnRenderer:
 
     def reasoning(self, text):
         """Print one thinking token, headed by [Reasoning] once per reasoning run."""
-        if not SHOW_REASONING:
-            return
         if not self._was_reasoning:
             print(FORMAT_THINK("\n[Reasoning]"))
-        print(FORMAT_THINK(text), end="", flush=True)
+        if SHOW_REASONING:
+            print(FORMAT_THINK(text), end="", flush=True)
         self._was_reasoning = True
 
     def content(self, text):

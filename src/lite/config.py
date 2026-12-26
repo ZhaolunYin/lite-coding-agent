@@ -17,20 +17,21 @@ except FileNotFoundError:
     config = _load()
 
 server = config.get("server", {})
-
 BASE = server.get("base")
 MODEL = server.get("model")
 KEY = server.get("key", "dummy")
 MAX_CONTEXT = server.get("context", 32768)
 
+
 missing = [name for name, value in (("base", BASE), ("model", MODEL)) if not value]
 if missing:
     sys.exit(f"error: missing required config {', '.join(missing)} in [{config_path}] [server]")
 
-SHOW_REASONING = config.get("show_reasoning", True)   # display model reasoning tokens
+display = config.get("display", {})
+SHOW_REASONING = display.get("show_reasoning", False)   # display model reasoning tokens
+SHOW_TOOL_OUTPUT = display.get("show_tool_output", False)   # display model reasoning tokens
 
 prompts = config.get("prompts", {})
-
 SYSTEM_APPEND = prompts.get("system_append", "")      # text appended to the system prompt
 COMPACT_APPEND = prompts.get("compact_append", "")    # text appended to the compaction prompt
 

@@ -4,6 +4,7 @@ from .shell import shell_tool
 from .read import read_tool
 from .write import write_tool
 from .edit import edit_tool
+from ..config import SHOW_TOOL_OUTPUT
 
 TOOLS = [
     shell_tool,
@@ -25,6 +26,7 @@ def run_tool(call) -> str:
     else:
         tool.print_args(call)
         result = tool.execute(call.arguments)
-        print(FORMAT_TOOL(result))
+        if SHOW_TOOL_OUTPUT:
+            print(FORMAT_TOOL(result))
         return result
 

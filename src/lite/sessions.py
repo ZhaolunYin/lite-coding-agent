@@ -26,7 +26,7 @@ def _get_date(path: Path):
     dtime = datetime.datetime.fromisoformat(filename[:date_end])
     date = dtime.date()
     time = dtime.time()
-    return f"{date} {time.hour}:{time.minute}"
+    return f"{date} {time.hour:02d}:{time.minute:02d}"
 
 def _get_user_msg(path: Path):
     with path.open("r", encoding="utf-8") as f:
